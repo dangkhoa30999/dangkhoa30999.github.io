@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="In Đơn 52mm">
+    <meta name="theme-color" content="#111827">
+    <title>Chèn Chữ Đơn TikTok 52mm</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter hỗ trợ tiếng Việt đẹp -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- PDF.js để đọc và render PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- jsPDF để đóng gói lại thành file PDF mới -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Thanh trượt thân thiện với ngón tay trên điện thoại */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: #e5e7eb;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            background: #111827;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        .preview-paper {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900 min-h-screen flex flex-col">
+
+    <!-- Header gọn gàng -->
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-30 px-4 py-3 flex items-center justify-between">
+        <div>
+            <h1 class="text-base font-bold text-gray-900 leading-tight">Chèn Chữ Đơn TikTok</h1>
+            <p class="text-xs text-gray-500">Khổ giấy nhiệt 52mm • In bằng WalkPrint</p>
+        </div>
+        <span class="text-[11px] font-semibold bg-gray-900 text-white px-2.5 py-1 rounded-full">52mm</span>
+    </header>
+
+    <!-- Nội dung chính tối ưu 1 tay -->
+    <main class="flex-1 w-full max-w-md mx-auto p-4 space-y-4 pb-36">
+
+        <!-- 1. Vùng chọn file PDF trực tiếp (không dùng display:none / .click() gián tiếp) + hỗ trợ kéo thả -->
+        <div id="dropZone" class="bg-white rounded-2xl p-4 shadow-sm border-2 border-dashed border-gray-300 transition-colors">
+            <div id="selectFileContainer" class="relative w-full py-3.5 px-4 rounded-xl bg-gray-900 active:bg-gray-800 hover:bg-gray-800 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition overflow-hidden">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                </svg>
+                <span id="selectBtnText">Chọn file PDF đơn TikTok</span>
+
+                <!-- Thẻ input phủ kín trực tiếp lên nút để Chrome điện thoại & máy tính luôn mở được file picker -->
+                <input
+                    type="file"
+                    id="pdfInput"
+                    accept=".pdf,application/pdf"
+                    aria-label="Chọn file PDF đơn TikTok"
+                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
+                >
+            </div>
+
+            <p class="text-[11px] text-center text-gray-500 mt-2">
+                Chạm để chọn file trên điện thoại hoặc kéo thả file PDF vào đây
+            </p>
+
+            <!-- Thông tin file đã chọn -->
+            <div id="fileInfo" class="hidden mt-3 flex items-center justify-between text-xs bg-emerald-50 px-3 py-2 rounded-lg border border-emerald-200">
+                <span id="fileName" class="font-medium text-emerald-900 truncate pr-2"></span>
+                <span id="pageCount" class="text-emerald-700 whitespace-nowrap font-semibold"></span>
+            </div>
+
+            <!-- Thông báo lỗi nếu chọn sai file hoặc lỗi đọc PDF -->
+            <div id="fileError" class="hidden mt-3 text-xs bg-red-50 text-red-700 px-3 py-2 rounded-lg border border-red-200 font-medium"></div>
+        </div>
+
+        <!-- 2. Ô nhập nội dung chân trang (tách 3 phần: nhắc nhở, SĐT lớn, dòng cảm ơn dưới SĐT) -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80 space-y-3">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold text-gray-800">Nội dung chèn thêm</span>
+                <span class="text-[11px] text-emerald-600 font-medium" id="saveStatus">Tự động lưu</span>
+            </div>
+
+            <div>
+                <label for="noteText" class="block text-xs font-medium text-gray-600 mb-1">Dòng nhắc nhở phía trên SĐT</label>
+                <textarea id="noteText" rows="2"
+                    class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-gray-900 focus:ring-1 focus:ring-gray-900 outline-none resize-none"
+                    placeholder="Nhập dòng nhắc nhở..."></textarea>
+            </div>
+
+            <div>
+                <label for="phoneText" class="block text-xs font-medium text-gray-600 mb-1">Số điện thoại (in đậm, RẤT TO, nổi bật)</label>
+                <input type="text" id="phoneText"
+                    class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-lg font-bold tracking-wider text-gray-900 focus:border-gray-900 focus:ring-1 focus:ring-gray-900 outline-none"
+                    placeholder="0969 207 944">
+            </div>
+
+            <div>
+                <label for="subNoteText" class="block text-xs font-medium text-gray-600 mb-1">Dòng cảm ơn phía dưới SĐT (hỗ trợ Enter xuống dòng)</label>
+                <textarea id="subNoteText" rows="2"
+                    class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-gray-900 focus:ring-1 focus:ring-gray-900 outline-none resize-none"
+                    placeholder="Cảm ơn quý khách đã ủng hộ..."></textarea>
+            </div>
+        </div>
+
+        <!-- 3. Mục Tùy chỉnh -->
+        <details class="bg-white rounded-2xl shadow-sm border border-gray-200/80 group" open>
+            <summary class="px-4 py-3.5 text-sm font-semibold text-gray-800 flex items-center justify-between cursor-pointer list-none select-none">
+                <span>Tùy chỉnh cỡ chữ &amp; vị trí chống xé</span>
+                <svg class="w-4 h-4 text-gray-500 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                </svg>
+            </summary>
+            <div class="px-4 pb-4 pt-2 space-y-4 border-t border-gray-100">
+                <!-- Cỡ chữ dòng nhắc -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <span class="font-medium text-gray-700">Cỡ chữ dòng nhắc nhở</span>
+                        <span class="font-bold text-gray-900" id="noteSizeVal">20</span>
+                    </div>
+                    <input type="range" id="noteSize" min="14" max="34" value="20" class="w-full">
+                </div>
+
+                <!-- Cỡ chữ số điện thoại -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <span class="font-medium text-gray-700">Cỡ chữ số điện thoại (in đậm)</span>
+                        <span class="font-bold text-gray-900" id="phoneSizeVal">46</span>
+                    </div>
+                    <input type="range" id="phoneSize" min="28" max="68" value="46" class="w-full">
+                </div>
+
+                <!-- Cỡ chữ dòng cảm ơn dưới SĐT -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <span class="font-medium text-gray-700">Cỡ chữ dòng cảm ơn dưới SĐT</span>
+                        <span class="font-bold text-gray-900" id="subNoteSizeVal">19</span>
+                    </div>
+                    <input type="range" id="subNoteSize" min="12" max="32" value="19" class="w-full">
+                </div>
+
+                <!-- Khoảng cách từ nội dung đơn xuống chữ -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <span class="font-medium text-gray-700">Khoảng cách từ nội dung đơn (px)</span>
+                        <span class="font-bold text-gray-900" id="gapFromContentVal">18px</span>
+                    </div>
+                    <input type="range" id="gapFromContent" min="4" max="80" value="18" class="w-full">
+                </div>
+
+                <!-- Khoảng trống an toàn ở đáy (chống xé) -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <span class="font-medium text-gray-700">Khoảng trống an toàn ở đáy (chống xé)</span>
+                        <span class="font-bold text-gray-900" id="safeBottomVal">70px</span>
+                    </div>
+                    <input type="range" id="safeBottom" min="20" max="160" value="70" class="w-full">
+                </div>
+
+                <!-- Các nút bật tắt nhanh -->
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <label class="flex items-center gap-1.5 text-xs font-medium text-gray-700 cursor-pointer select-none">
+                        <input type="checkbox" id="isCenter" checked class="w-4 h-4 rounded accent-gray-900">
+                        Căn giữa
+                    </label>
+                    <label class="flex items-center gap-1.5 text-xs font-medium text-gray-700 cursor-pointer select-none">
+                        <input type="checkbox" id="showLine" checked class="w-4 h-4 rounded accent-gray-900">
+                        Kẻ đứt nét ngăn cách
+                    </label>
+                </div>
+            </div>
+        </details>
+
+        <!-- 4. Xem trước trực tiếp (Preview trang 1) -->
+        <div id="previewSection" class="hidden space-y-2">
+            <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-semibold text-gray-700">Xem trước trang 1 (Khổ 52mm)</span>
+                <span class="text-[11px] text-gray-500">Cập nhật trực tiếp</span>
+            </div>
+            <div class="bg-gray-200/70 rounded-2xl p-3 flex justify-center overflow-hidden">
+                <canvas id="previewCanvas" class="preview-paper bg-white rounded-md max-w-full h-auto"></canvas>
+            </div>
+        </div>
+
+        <!-- Trạng thái trống khi chưa chọn file -->
+        <div id="emptyState" class="bg-white rounded-2xl p-6 text-center border border-dashed border-gray-300 text-gray-500 space-y-1.5">
+            <p class="text-sm font-medium text-gray-700">Chưa có file PDF nào</p>
+            <p class="text-xs">Chọn file mã đơn TikTok ở trên để xem trước và chèn chữ hàng loạt.</p>
+        </div>
+
+        <!-- Hướng dẫn ngắn gọn -->
+        <p class="text-[11px] text-center text-gray-500 leading-relaxed px-2">
+            Mẹo: Tải PDF về rồi mở bằng <b>WalkPrint</b> để in. Bấm nút <b>Chia sẻ → Thêm vào màn hình chính</b> để dùng như app.
+        </p>
+    </main>
+
+    <!-- Thanh hành động cố định ở đáy màn hình (Dễ bấm 1 tay) -->
+    <div class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-gray-200 p-3 z-30">
+        <div class="max-w-md mx-auto flex gap-2">
+            <button id="exportBtn" type="button" disabled
+                class="flex-1 py-3.5 px-4 rounded-xl bg-emerald-600 active:bg-emerald-700 disabled:bg-gray-300 disabled:text-gray-500 text-white font-bold text-sm sm:text-base shadow-sm flex items-center justify-center gap-2 transition">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/>
+                </svg>
+                <span id="exportBtnText">Tải PDF đã chèn chữ</span>
+            </button>
+            <button id="exportPngBtn" type="button" disabled
+                title="Tải ảnh PNG trang 1"
+                class="py-3.5 px-3.5 rounded-xl bg-gray-900 active:bg-gray-800 disabled:bg-gray-200 disabled:text-gray-400 text-white font-semibold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1 transition whitespace-nowrap">
+                <span>PNG</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Thông báo nổi (Toast) -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50 whitespace-nowrap">
+        Thông báo
+    </div>
+
+    <script>
+        // Cấu hình worker cho pdf.js
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        // Giá trị mặc định
+        const DEFAULT_NOTE = "Nếu có vấn đề với đơn hàng xin khách vui lòng liên hệ qua Zalo/SĐT:";
+        const DEFAULT_PHONE = "0969 207 944";
+        const DEFAULT_SUB_NOTE = "Cảm ơn quý khách đã ủng hộ\nNếu hài lòng xin quý khách đánh giá shop 5 sao với nha";
+        const STORAGE_KEY = "tiktok_52mm_footer_settings_v4";
+        const PAPER_WIDTH_MM = 52;
+        const RENDER_SCALE = 3; // Scale 3x để in nhiệt cực nét, chữ tiếng Việt rõ ràng
+
+        // Trạng thái ứng dụng
+        let loadedPdfDoc = null;
+        let loadedFileName = "don-hang";
+        let page1CanvasCache = null; // Lưu cache ảnh trang 1 gốc để kéo thanh trượt mượt tức thì
+        let page1LastInkY = null;    // Lưu cache tọa độ Y có mực đen cuối cùng của trang 1
+        let settings = {
+            noteText: DEFAULT_NOTE,
+            phoneText: DEFAULT_PHONE,
+            subNoteText: DEFAULT_SUB_NOTE,
+            noteSize: 20,
+            phoneSize: 46,
+            subNoteSize: 19,
+            gapFromContent: 18,
+            safeBottom: 70,
+            isCenter: true,
+            showLine: true
+        };
+
+        // Tham chiếu DOM
+        const el = {
+            dropZone: document.getElementById('dropZone'),
+            selectFileContainer: document.getElementById('selectFileContainer'),
+            pdfInput: document.getElementById('pdfInput'),
+            selectBtnText: document.getElementById('selectBtnText'),
+            fileInfo: document.getElementById('fileInfo'),
+            fileName: document.getElementById('fileName'),
+            pageCount: document.getElementById('pageCount'),
+            fileError: document.getElementById('fileError'),
+            noteText: document.getElementById('noteText'),
+            phoneText: document.getElementById('phoneText'),
+            subNoteText: document.getElementById('subNoteText'),
+            saveStatus: document.getElementById('saveStatus'),
+            noteSize: document.getElementById('noteSize'),
+            noteSizeVal: document.getElementById('noteSizeVal'),
+            phoneSize: document.getElementById('phoneSize'),
+            phoneSizeVal: document.getElementById('phoneSizeVal'),
+            subNoteSize: document.getElementById('subNoteSize'),
+            subNoteSizeVal: document.getElementById('subNoteSizeVal'),
+            gapFromContent: document.getElementById('gapFromContent'),
+            gapFromContentVal: document.getElementById('gapFromContentVal'),
+            safeBottom: document.getElementById('safeBottom'),
+            safeBottomVal: document.getElementById('safeBottomVal'),
+            isCenter: document.getElementById('isCenter'),
+            showLine: document.getElementById('showLine'),
+            previewSection: document.getElementById('previewSection'),
+            emptyState: document.getElementById('emptyState'),
+            previewCanvas: document.getElementById('previewCanvas'),
+            exportBtn: document.getElementById('exportBtn'),
+            exportBtnText: document.getElementById('exportBtnText'),
+            exportPngBtn: document.getElementById('exportPngBtn'),
+            toast: document.getElementById('toast')
+        };
+
+        // Hiển thị thông báo ngắn (Toast)
+        let toastTimer = null;
+        function showToast(msg) {
+            el.toast.textContent = msg;
+            el.toast.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.toast.classList.add('opacity-0');
+            }, 2600);
+        }
+
+        function showError(msg) {
+            el.fileError.textContent = msg;
+            el.fileError.classList.remove('hidden');
+        }
+
+        function clearError() {
+            el.fileError.textContent = '';
+            el.fileError.classList.add('hidden');
+        }
+
+        // Tải cài đặt từ localStorage
+        function loadSettings() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    settings = { ...settings, ...parsed };
+                }
+            } catch (e) {
+                console.warn('Không đọc được localStorage', e);
+            }
+            applySettingsToUI();
+        }
+
+        // Lưu cài đặt vào localStorage
+        function saveSettings() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+                el.saveStatus.textContent = "Đã lưu";
+                setTimeout(() => { el.saveStatus.textContent = "Tự động lưu"; }, 1200);
+            } catch (e) {
+                console.warn('Không lưu được localStorage', e);
+            }
+        }
+
+        // Cập nhật giao diện theo settings
+        function applySettingsToUI() {
+            el.noteText.value = settings.noteText;
+            el.phoneText.value = settings.phoneText;
+            el.subNoteText.value = settings.subNoteText;
+            el.noteSize.value = settings.noteSize;
+            el.noteSizeVal.textContent = settings.noteSize;
+            el.phoneSize.value = settings.phoneSize;
+            el.phoneSizeVal.textContent = settings.phoneSize;
+            el.subNoteSize.value = settings.subNoteSize;
+            el.subNoteSizeVal.textContent = settings.subNoteSize;
+            el.gapFromContent.value = settings.gapFromContent;
+            el.gapFromContentVal.textContent = `${settings.gapFromContent}px`;
+            el.safeBottom.value = settings.safeBottom;
+            el.safeBottomVal.textContent = `${settings.safeBottom}px`;
+            el.isCenter.checked = settings.isCenter;
+            el.showLine.checked = settings.showLine;
+        }
+
+        // Tự động xuống dòng cho text dài trên Canvas (hỗ trợ cả \n thủ công)
+        function wrapText(ctx, text, maxWidth) {
+            const paragraphs = (text || "").split(/\r?\n/);
+            const lines = [];
+            for (const p of paragraphs) {
+                const words = p.trim().split(/\s+/);
+                if (words.length === 0 || (words.length === 1 && words[0] === '')) {
+                    continue;
+                }
+                let currentLine = words[0];
+                for (let i = 1; i < words.length; i++) {
+                    const testLine = currentLine + ' ' + words[i];
+                    if (ctx.measureText(testLine).width <= maxWidth) {
+                        currentLine = testLine;
+                    } else {
+                        lines.push(currentLine);
+                        currentLine = words[i];
+                    }
+                }
+                lines.push(currentLine);
+            }
+            return lines;
+        }
+
+        // Quét pixel từ dưới lên để tìm hàng (Y) có mực đen cuối cùng của vận đơn
+        function detectLastInkRow(canvas) {
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            const w = canvas.width;
+            const h = canvas.height;
+            const imgData = ctx.getImageData(0, 0, w, h).data;
+
+            const marginX = Math.min(4, Math.floor(w * 0.01));
+            const marginBottom = 2;
+
+            for (let y = h - 1 - marginBottom; y >= 0; y--) {
+                const rowOffset = y * w * 4;
+                let darkPixels = 0;
+                for (let x = marginX; x < w - marginX; x += 2) {
+                    const idx = rowOffset + x * 4;
+                    const r = imgData[idx];
+                    const g = imgData[idx + 1];
+                    const b = imgData[idx + 2];
+                    if (r < 200 || g < 200 || b < 200) {
+                        darkPixels++;
+                        if (darkPixels >= 4) {
+                            return y;
+                        }
+                    }
+                }
+            }
+            return Math.floor(h * 0.85);
+        }
+
+        // Vẽ khối nhắc nhở + SĐT + dòng cảm ơn ngay dưới phần mực cuối cùng của vận đơn
+        function composePageCanvas(sourceCanvas, cachedLastInkY = null) {
+            const outCanvas = document.createElement('canvas');
+            const ctx = outCanvas.getContext('2d');
+
+            const w = sourceCanvas.width;
+            const h = sourceCanvas.height;
+
+            const scaleFactor = w / 600;
+            const padX = Math.round(24 * scaleFactor);
+            const maxTextWidth = w - padX * 2;
+
+            const notePx = Math.round(settings.noteSize * scaleFactor);
+            const noteLineHeight = Math.round(notePx * 1.32);
+
+            const phonePx = Math.round(settings.phoneSize * scaleFactor);
+            const phoneLineHeight = Math.round(phonePx * 1.18);
+
+            const subNotePx = Math.round(settings.subNoteSize * scaleFactor);
+            const subNoteLineHeight = Math.round(subNotePx * 1.34);
+
+            const gapFromContentPx = Math.round(settings.gapFromContent * scaleFactor);
+            const safeBottomPx = Math.round(settings.safeBottom * scaleFactor);
+            const lineGapPx = settings.showLine ? Math.round(14 * scaleFactor) : 0;
+            const spaceBetweenNoteAndPhone = Math.round(10 * scaleFactor);
+            const spaceBetweenPhoneAndSubNote = Math.round(10 * scaleFactor);
+
+            // Tính toán số dòng của từng khối
+            ctx.font = `600 ${notePx}px Arial, "Helvetica Neue", sans-serif`;
+            const noteLines = wrapText(ctx, settings.noteText || "", maxTextWidth);
+
+            ctx.font = `900 ${phonePx}px Arial, "Helvetica Neue", sans-serif`;
+            const phoneTextClean = (settings.phoneText || "").trim();
+            const phoneLines = phoneTextClean ? wrapText(ctx, phoneTextClean, maxTextWidth) : [];
+
+            ctx.font = `600 ${subNotePx}px Arial, "Helvetica Neue", sans-serif`;
+            const subNoteLines = wrapText(ctx, settings.subNoteText || "", maxTextWidth);
+
+            const noteBlockHeight = noteLines.length * noteLineHeight;
+            const phoneBlockHeight = phoneLines.length * phoneLineHeight;
+            const subNoteBlockHeight = subNoteLines.length * subNoteLineHeight;
+
+            const gap1 = (noteLines.length > 0 && (phoneLines.length > 0 || subNoteLines.length > 0)) ? spaceBetweenNoteAndPhone : 0;
+            const gap2 = (phoneLines.length > 0 && subNoteLines.length > 0) ? spaceBetweenPhoneAndSubNote : 0;
+
+            const totalTextHeight = noteBlockHeight + gap1 + phoneBlockHeight + gap2 + subNoteBlockHeight;
+
+            const lastInkY = (cachedLastInkY !== null) ? cachedLastInkY : detectLastInkRow(sourceCanvas);
+            const blockTopY = lastInkY + gapFromContentPx;
+            const requiredHeight = blockTopY + lineGapPx + totalTextHeight + safeBottomPx;
+            const finalH = Math.max(lastInkY + safeBottomPx, requiredHeight);
+
+            outCanvas.width = w;
+            outCanvas.height = finalH;
+
+            // Tô nền trắng toàn bộ trang mới
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, finalH);
+
+            // Vẽ lại phần nội dung đơn gốc tới đáy mực đen (bỏ phần trắng thừa quá dài)
+            const cropH = Math.min(h, lastInkY + 2);
+            ctx.drawImage(sourceCanvas, 0, 0, w, cropH, 0, 0, w, cropH);
+
+            if (totalTextHeight === 0) return outCanvas;
+
+            // Kẻ đứt nét ngăn cách (nếu bật)
+            if (settings.showLine) {
+                const dashY = Math.round(blockTopY + Math.round(4 * scaleFactor));
+                ctx.save();
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = Math.max(2, Math.round(1.6 * scaleFactor));
+                ctx.setLineDash([Math.round(8 * scaleFactor), Math.round(6 * scaleFactor)]);
+                ctx.beginPath();
+                ctx.moveTo(padX, dashY);
+                ctx.lineTo(w - padX, dashY);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            const drawX = settings.isCenter ? w / 2 : padX;
+            let currentY = blockTopY + lineGapPx;
+
+            // 1. Vẽ dòng nhắc nhở
+            if (noteLines.length > 0) {
+                ctx.save();
+                ctx.fillStyle = '#000000';
+                ctx.font = `600 ${notePx}px Arial, "Helvetica Neue", sans-serif`;
+                ctx.textAlign = settings.isCenter ? 'center' : 'left';
+                ctx.textBaseline = 'top';
+                noteLines.forEach((line, idx) => {
+                    ctx.fillText(line, drawX, currentY + idx * noteLineHeight);
+                });
+                ctx.restore();
+                currentY += noteBlockHeight + gap1;
+            }
+
+            // 2. Vẽ số điện thoại to đậm (luôn căn giữa cho nổi bật)
+            if (phoneLines.length > 0) {
+                ctx.save();
+                ctx.fillStyle = '#000000';
+                ctx.font = `900 ${phonePx}px Arial, "Helvetica Neue", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                phoneLines.forEach((line, idx) => {
+                    ctx.fillText(line, w / 2, currentY + idx * phoneLineHeight);
+                });
+                ctx.restore();
+                currentY += phoneBlockHeight + gap2;
+            }
+
+            // 3. Vẽ dòng cảm ơn phía dưới SĐT
+            if (subNoteLines.length > 0) {
+                ctx.save();
+                ctx.fillStyle = '#000000';
+                ctx.font = `600 ${subNotePx}px Arial, "Helvetica Neue", sans-serif`;
+                ctx.textAlign = settings.isCenter ? 'center' : 'left';
+                ctx.textBaseline = 'top';
+                subNoteLines.forEach((line, idx) => {
+                    ctx.fillText(line, drawX, currentY + idx * subNoteLineHeight);
+                });
+                ctx.restore();
+            }
+
+            return outCanvas;
+        }
+
+        // Render 1 trang PDF ra HTMLCanvasElement
+        async function renderPdfPageToCanvas(pdfDoc, pageNum) {
+            const page = await pdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale: RENDER_SCALE });
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = Math.floor(viewport.width);
+            canvas.height = Math.floor(viewport.height);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            await page.render({
+                canvasContext: ctx,
+                viewport: viewport
+            }).promise;
+
+            return canvas;
+        }
+
+        // Cập nhật xem trước trang 1 ngay lập tức
+        function updatePreview() {
+            if (!page1CanvasCache) return;
+            const composed = composePageCanvas(page1CanvasCache, page1LastInkY);
+            const pCanvas = el.previewCanvas;
+            pCanvas.width = composed.width;
+            pCanvas.height = composed.height;
+            const pCtx = pCanvas.getContext('2d');
+            pCtx.drawImage(composed, 0, 0);
+        }
+
+        // Xử lý chung cho file PDF (từ input hoặc kéo thả)
+        async function processPdfFile(file) {
+            if (!file) return;
+            clearError();
+
+            const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+            if (!isPdf) {
+                showError("Vui lòng chọn đúng file định dạng PDF (.pdf).");
+                showToast("File không phải PDF!");
+                return;
+            }
+
+            if (!window.pdfjsLib) {
+                showError("Không tải được thư viện đọc PDF. Vui lòng kiểm tra kết nối mạng và tải lại trang.");
+                return;
+            }
+
+            try {
+                el.selectBtnText.textContent = "Đang đọc file PDF...";
+                el.pdfInput.disabled = true;
+
+                const arrayBuffer = await file.arrayBuffer();
+                const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+                loadedPdfDoc = await loadingTask.promise;
+                loadedFileName = file.name.replace(/\.pdf$/i, '') || 'don-hang';
+
+                // Render và cache trang 1 để xem trước tức thì
+                page1CanvasCache = await renderPdfPageToCanvas(loadedPdfDoc, 1);
+                page1LastInkY = detectLastInkRow(page1CanvasCache);
+                updatePreview();
+
+                // Hiển thị thông tin file
+                el.fileName.textContent = file.name;
+                el.pageCount.textContent = `${loadedPdfDoc.numPages} trang`;
+                el.fileInfo.classList.remove('hidden');
+                el.emptyState.classList.add('hidden');
+                el.previewSection.classList.remove('hidden');
+                el.exportBtn.disabled = false;
+                el.exportPngBtn.disabled = false;
+                el.exportBtnText.textContent = "Tải PDF đã chèn chữ";
+                showToast(`Đã tải ${loadedPdfDoc.numPages} trang!`);
+            } catch (err) {
+                console.error(err);
+                showError("Không đọc được file PDF này. Vui lòng thử lại với file PDF xuất từ TikTok Seller Center.");
+                showToast("Lỗi khi đọc PDF!");
+            } finally {
+                el.selectBtnText.textContent = "Chọn file PDF khác";
+                el.pdfInput.disabled = false;
+                el.pdfInput.value = ''; // Cho phép chọn lại cùng 1 file nếu muốn
+            }
+        }
+
+        // Xuất toàn bộ các trang thành 1 file PDF mới chuẩn 52mm
+        async function exportFinalPdf() {
+            if (!loadedPdfDoc) return;
+
+            const totalPages = loadedPdfDoc.numPages;
+            el.exportBtn.disabled = true;
+            el.exportPngBtn.disabled = true;
+            el.exportBtnText.textContent = `Đang xử lý trang 1/${totalPages}...`;
+
+            try {
+                const { jsPDF } = window.jspdf;
+                let doc = null;
+
+                for (let i = 1; i <= totalPages; i++) {
+                    el.exportBtnText.textContent = `Đang xử lý trang ${i}/${totalPages}...`;
+
+                    const rawCanvas = (i === 1 && page1CanvasCache)
+                        ? page1CanvasCache
+                        : await renderPdfPageToCanvas(loadedPdfDoc, i);
+
+                    const cachedInkY = (i === 1) ? page1LastInkY : null;
+                    const finalCanvas = composePageCanvas(rawCanvas, cachedInkY);
+                    const imgData = finalCanvas.toDataURL('image/jpeg', 0.95);
+
+                    const pageWidthMm = PAPER_WIDTH_MM;
+                    const pageHeightMm = (finalCanvas.height / finalCanvas.width) * pageWidthMm;
+
+                    if (i === 1) {
+                        doc = new jsPDF({
+                            orientation: pageHeightMm >= pageWidthMm ? 'portrait' : 'landscape',
+                            unit: 'mm',
+                            format: [pageWidthMm, pageHeightMm],
+                            compress: true
+                        });
+                    } else {
+                        doc.addPage([pageWidthMm, pageHeightMm], pageHeightMm >= pageWidthMm ? 'portrait' : 'landscape');
+                    }
+
+                    doc.addImage(imgData, 'JPEG', 0, 0, pageWidthMm, pageHeightMm);
+                }
+
+                const outputFileName = `${loadedFileName}_52mm.pdf`;
+                doc.save(outputFileName);
+                showToast(`Đã tải xong ${totalPages} trang!`);
+            } catch (err) {
+                console.error(err);
+                showError("Có lỗi khi xuất file PDF. Vui lòng thử lại.");
+                showToast("Có lỗi khi xuất file PDF!");
+            } finally {
+                el.exportBtn.disabled = false;
+                el.exportPngBtn.disabled = false;
+                el.exportBtnText.textContent = "Tải PDF đã chèn chữ";
+            }
+        }
+
+        // Tải ảnh PNG trang 1 đã chèn chữ
+        function exportFirstPagePng() {
+            if (!page1CanvasCache) return;
+            try {
+                const finalCanvas = composePageCanvas(page1CanvasCache, page1LastInkY);
+                const link = document.createElement('a');
+                link.download = `${loadedFileName}_52mm_trang1.png`;
+                link.href = finalCanvas.toDataURL('image/png');
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast("Đã tải ảnh PNG trang 1!");
+            } catch (err) {
+                console.error(err);
+                showError("Có lỗi khi tải ảnh PNG.");
+                showToast("Có lỗi khi tải ảnh PNG!");
+            }
+        }
+
+        // Sự kiện chọn file trực tiếp từ thẻ <input>
+        el.pdfInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            processPdfFile(file);
+        });
+
+        // Sự kiện kéo thả (Drag & Drop) cho máy tính
+        ['dragenter', 'dragover'].forEach((eventName) => {
+            el.dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                el.dropZone.classList.add('border-gray-900', 'bg-gray-50');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach((eventName) => {
+            el.dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                el.dropZone.classList.remove('border-gray-900', 'bg-gray-50');
+            });
+        });
+
+        el.dropZone.addEventListener('drop', (e) => {
+            const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+            processPdfFile(file);
+        });
+
+        // Gắn sự kiện nút xuất file
+        el.exportBtn.addEventListener('click', exportFinalPdf);
+        el.exportPngBtn.addEventListener('click', exportFirstPagePng);
+
+        // Lắng nghe thay đổi cấu hình để lưu & cập nhật xem trước tức thì
+        el.noteText.addEventListener('input', (e) => {
+            settings.noteText = e.target.value;
+            saveSettings();
+            updatePreview();
+        });
+
+        el.phoneText.addEventListener('input', (e) => {
+            settings.phoneText = e.target.value;
+            saveSettings();
+            updatePreview();
+        });
+
+        el.subNoteText.addEventListener('input', (e) => {
+            settings.subNoteText = e.target.value;
+            saveSettings();
+            updatePreview();
+        });
+
+        el.noteSize.addEventListener('input', (e) => {
+            settings.noteSize = Number(e.target.value);
+            el.noteSizeVal.textContent = settings.noteSize;
+            saveSettings();
+            updatePreview();
+        });
+
+        el.phoneSize.addEventListener('input', (e) => {
+            settings.phoneSize = Number(e.target.value);
+            el.phoneSizeVal.textContent = settings.phoneSize;
+            saveSettings();
+            updatePreview();
+        });
+
+        el.subNoteSize.addEventListener('input', (e) => {
+            settings.subNoteSize = Number(e.target.value);
+            el.subNoteSizeVal.textContent = settings.subNoteSize;
+            saveSettings();
+            updatePreview();
+        });
+
+        el.gapFromContent.addEventListener('input', (e) => {
+            settings.gapFromContent = Number(e.target.value);
+            el.gapFromContentVal.textContent = `${settings.gapFromContent}px`;
+            saveSettings();
+            updatePreview();
+        });
+
+        el.safeBottom.addEventListener('input', (e) => {
+            settings.safeBottom = Number(e.target.value);
+            el.safeBottomVal.textContent = `${settings.safeBottom}px`;
+            saveSettings();
+            updatePreview();
+        });
+
+        el.isCenter.addEventListener('change', (e) => {
+            settings.isCenter = e.target.checked;
+            saveSettings();
+            updatePreview();
+        });
+
+        el.showLine.addEventListener('change', (e) => {
+            settings.showLine = e.target.checked;
+            saveSettings();
+            updatePreview();
+        });
+
+        // Khởi động
+        loadSettings();
+    </script>
+</body>
+</html>
